@@ -24,6 +24,20 @@ function createBricks() {
     }        
 }
 
+// kreiranje objekta za palicu
+const keys = {"ArrowLeft": false, "ArrowRight": false};
+const paddle = {
+    x: 320, y: 600,
+    width: 60, height: 10,
+    speed: 7,
+    draw: function() {
+        const ctx = myGameArea.context;
+        ctx.fillStyle = "white";
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "gray";  
+        ctx.fillRect(this.x, this.y, this.width, this.height);      
+    }
+}
 
 // objekt koji upravlja canvasom
 var myGameArea = {
@@ -46,20 +60,38 @@ var myGameArea = {
 
 }
 
+
 // kreira se game loop
 function updateGameArea() {
     myGameArea.context.clearRect(
         0, 0, myGameArea.canvas.width, myGameArea.canvas.height
     );
+    update();
     drawGameState();
     requestAnimationFrame(updateGameArea);
 }
 
+function update() {
+    if(myGameArea.gameState === "started") {
+        // kad je arrowLeft pritisnuta pomice se za zadani speed u lijevo, obrnuto za arrowRight
+        if(keys["ArrowLeft"]) {
+            paddle.x -= paddle.speed
+        }
+        if(keys["ArrowRight"]) {
+            paddle.x += paddle.speed
+        }
+
+        // provjeriti rubove pa postaviti na min odnosno max moguci x
+        if(paddle.x < 0) paddle.x = 0;
+        if(paddle.x > myGameArea.canvas.width - paddle.width) paddle.x = myGameArea.canvas.width - paddle.width
+
+    }
+}
 
 function drawGameState() {
     const ctx = myGameArea.context;
 
-    // ovo je kao neki homepage igre tj prije nego sto bas zapocne igra 
+    // ovo je neki homepage igre tj prije nego sto bas zapocne igra 
     if(myGameArea.gameState === "start") {
         // dodavanje teksta breakout + stil + centriranje
         ctx.font = "bold 36px Helvetica";
@@ -85,29 +117,44 @@ function drawGameState() {
         for (const b of bricks) {
             if (!b.broken) {
                 ctx.fillStyle = b.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = "gray";
                 ctx.fillRect(b.x, b.y, 30, 15);
             }
         }
+
+        paddle.draw();
     }
 
 }
 
-// kad se stisne space mijenja se gamestate u started, tj da je igra zapocela
 document.addEventListener("keydown", function(event) {
+    // kad se stisne space mijenja se gamestate u started, tj da je igra zapocela
     if (event.code === "Space" && myGameArea.gameState === "start") {
         myGameArea.gameState = "started";
         createBricks();
     }
+    
+    // kad se pritisne tipka za lijevo postavlja se u objektu keys na true
+    if (event.code === "ArrowLeft" && myGameArea.gameState === "started" ) {
+        keys[event.code] = true;
+    }
 
+    if (event.code === "ArrowRight" && myGameArea.gameState === "started") {
+        keys[event.code] = true;
+    }   
 });
 
-// objekt za igraca
-var myGamePiece = {
-
-    update: function() {
-
+document.addEventListener("keyup", function(event) {
+    // kad se puste tipke za lijevo/desno postavlja se u objektu keys na false
+    if (event.code === "ArrowLeft" && myGameArea.gameState === "started" ) {
+        keys[event.code] = false;
     }
-}
+
+    if (event.code === "ArrowRight" && myGameArea.gameState === "started") {
+        keys[event.code] = false;
+    }   
+});
 
 // poziv funkcije za pokretanje igre
 startGame();
