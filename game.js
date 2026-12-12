@@ -3,9 +3,14 @@ function startGame() {
   updateGameArea();
 }
 
+let score = 0;
+let highScore = 0;
+
 // broj redova i stupaca cigli te boje za svaki red
 const BRICKS_R = 5;
 const BRICKS_C = 10;
+const BRICK_W = 30;
+const BRICK_H = 15;
 const colors = ["rgb(153, 51, 0)", "rgb(255, 0, 0)", "rgb(255, 153, 204)", "rgb(0, 255, 0)", "rgb(255, 255, 153)"];
 
 // prvo napraviti objekt sa ciglama da se spreme njihove pozicije
@@ -37,6 +42,29 @@ const paddle = {
         ctx.shadowColor = "gray";  
         ctx.fillRect(this.x, this.y, this.width, this.height);      
     }
+}
+
+// kreiranje objekta za lopticu
+const BALL_SPEED = 4;
+const angleRad = 45*(Math.PI/180);
+const ball = {
+    x: paddle.x + paddle.width/2 - 20/2,
+    y: paddle.y - 20,
+    width: 20,
+    height: 20,
+    speed: BALL_SPEED,
+    side: Math.random() < 0.5 ? -1 : 1, // -1 lijevo, 1 desno
+    direction: -1, // -1 gore, 1 dolje,
+    dx: BALL_SPEED * Math.cos(angleRad),
+    dy: BALL_SPEED * Math.sin(angleRad),
+    draw: function() {
+        const ctx = myGameArea.context;
+        ctx.fillStyle = "white";
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = "gray";  
+        ctx.fillRect(this.x, this.y, this.width, this.height);          
+    }
+
 }
 
 // objekt koji upravlja canvasom
@@ -85,7 +113,59 @@ function update() {
         if(paddle.x < 0) paddle.x = 0;
         if(paddle.x > myGameArea.canvas.width - paddle.width) paddle.x = myGameArea.canvas.width - paddle.width
 
+        // poziva se funkcija za update pozicije loptice
+        updateBall();
     }
+}
+
+function updateBall() {
+
+    //pomak za dx i dy
+    ball.x += ball.side * ball.dx;
+    ball.y += ball.direction * ball.dy;
+
+    // mijenjanje lijevo desno ako udari u zidove
+    if(ball.x <= 0) {
+        ball.side = 1;
+        ball.x = 0;
+    }
+    if(ball.x + ball.width >= myGameArea.canvas.width) {
+        ball.side = -1; 
+        ball.x = myGameArea.canvas.width - ball.width;
+    }
+
+    // mijenjanje smjera ako udari u gornji zid
+    if(ball.y <= 0) {
+        ball.direction = 1;
+        ball.y = 0;
+    }
+
+    // ako udari u paddle
+    if(ball.y +  ball.height >= paddle.y &&
+     ball.x + ball.width >= paddle.x &&
+     ball.x <= paddle.x + paddle.width &&
+     ball.y <= paddle.y + paddle.height &&
+        ball.direction == 1) {
+        ball.direction = -1 ;
+        ball.y = paddle.y - ball.height;
+    }
+
+    // udarac u ciglu
+
+    // game over kad je otisla ispod donjeg ruba ekrana
+    if(ball.y >= myGameArea.canvas.height) {
+        myGameArea.gameState = "over";
+    }
+
+}
+
+function drawGameOver() {
+    const ctx = myGameArea.context;
+    ctx.font = "bold 40px Helvetica";
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = "yellow";
+    ctx.fillText("GAME OVER", myGameArea.canvas.width/2, myGameArea.canvas.height/2);
 }
 
 function drawGameState() {
@@ -119,11 +199,16 @@ function drawGameState() {
                 ctx.fillStyle = b.color;
                 ctx.shadowBlur = 15;
                 ctx.shadowColor = "gray";
-                ctx.fillRect(b.x, b.y, 30, 15);
+                ctx.fillRect(b.x, b.y, BRICK_W, BRICK_H);
             }
         }
 
         paddle.draw();
+        ball.draw();
+    }
+
+    else if(myGameArea.gameState === "over") {
+        drawGameOver();
     }
 
 }
@@ -136,22 +221,22 @@ document.addEventListener("keydown", function(event) {
     }
     
     // kad se pritisne tipka za lijevo postavlja se u objektu keys na true
-    if (event.code === "ArrowLeft" && myGameArea.gameState === "started" ) {
+    if (event.code === "ArrowLeft") {
         keys[event.code] = true;
     }
 
-    if (event.code === "ArrowRight" && myGameArea.gameState === "started") {
+    if (event.code === "ArrowRight") {
         keys[event.code] = true;
     }   
 });
 
 document.addEventListener("keyup", function(event) {
     // kad se puste tipke za lijevo/desno postavlja se u objektu keys na false
-    if (event.code === "ArrowLeft" && myGameArea.gameState === "started" ) {
+    if (event.code === "ArrowLeft") {
         keys[event.code] = false;
     }
 
-    if (event.code === "ArrowRight" && myGameArea.gameState === "started") {
+    if (event.code === "ArrowRight") {
         keys[event.code] = false;
     }   
 });
