@@ -3,8 +3,9 @@ function startGame() {
   updateGameArea();
 }
 
+// brojevi bodova
 let score = 0;
-let highScore = Number(localStorage.getItem('high score')) || 0;
+let highScore = Number(localStorage.getItem('high score')) || 0; // dohvaca vrijednost high score is local storage-a
 
 // broj redova i stupaca cigli 
 const BRICKS_R = 5;
@@ -14,6 +15,12 @@ const BRICK_W = 30;
 const BRICK_H = 15;
 // popis boja cigli
 const colors = ["rgb(153, 51, 0)", "rgb(255, 0, 0)", "rgb(255, 153, 204)", "rgb(0, 255, 0)", "rgb(255, 255, 153)"];
+
+// ova konstanta je za racunanje udara u rub cigle
+const BRICK_CORNER_OFFSET = 2;
+// kad udari u rub, ubrza se za *SPEED_FACTOR
+const SPEED_FACTOR = 1.05;
+const BALL_SPEED_MAX = 7.5; // ovo je gornja granica brzine da nije igrica preteska jer se inace moze previse ubrzat loptica
 
 // prvo napraviti objekt sa ciglama da se spreme njihove pozicije
 const bricks = [];
@@ -47,35 +54,41 @@ const paddle = {
         const ctx = myGameArea.context;
         const grd = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.height);
         grd.addColorStop(0, "white");
-        grd.addColorStop(1, "rgb(85, 85, 85)");
+        grd.addColorStop(0.25, "lightgray");
+        grd.addColorStop(0.75, "lightgray");
+        grd.addColorStop(1, "gray");
         ctx.fillStyle = grd;
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 7;
         ctx.shadowColor = "gray";  
-        ctx.fillRect(this.x, this.y, this.width, this.height);      
+        ctx.fillRect(this.x, this.y, this.width, this.height);    
+        ctx.strokeStyle = "rgb(63, 63, 63)";
+        ctx.strokeRect(this.x, this.y, this.width, this.height);          
     }
 }
 
 // kreiranje objekta za lopticu
-const BALL_SPEED = 4;
-const angleRad = 45*(Math.PI/180);
-const ball = {
+const BALL_SPEED_INIT = 4; // inicijalna brzina loptice je 4
+const angleRad = 45*(Math.PI/180); // kako bi se mogao racunati sinus i kosinus
+const ball = { // 
     x: paddle.x + paddle.width/2 - 18/2,
     y: paddle.y - 18,
     width: 18,
     height: 18,
-    speed: BALL_SPEED,
+    speed: BALL_SPEED_INIT,
     side: Math.random() < 0.5 ? -1 : 1, // -1 lijevo, 1 desno
     direction: -1, // -1 gore, 1 dolje,
-    dx: BALL_SPEED * Math.cos(angleRad),
-    dy: BALL_SPEED * Math.sin(angleRad),
+    dx: BALL_SPEED_INIT * Math.cos(angleRad),
+    dy: BALL_SPEED_INIT * Math.sin(angleRad),
     draw: function() {
         const ctx = myGameArea.context;
         const grd = ctx.createLinearGradient(this.x, this.y, this.x, this.y + this.height);
         grd.addColorStop(0, "white");
         grd.addColorStop(1, "darkgray");
         ctx.fillStyle = grd;
-        ctx.shadowBlur = 0;
-        ctx.fillRect(this.x, this.y, this.width, this.height);          
+        ctx.shadowBlur = 7;
+        ctx.fillRect(this.x, this.y, this.width, this.height);  
+        ctx.strokeStyle = "rgb(63, 63, 63)";
+        ctx.strokeRect(this.x, this.y, this.width, this.height);        
     }
 
 }
@@ -106,10 +119,10 @@ var myGameArea = {
 function updateGameArea() {
     myGameArea.context.clearRect(
         0, 0, myGameArea.canvas.width, myGameArea.canvas.height
-    );
-    update();
-    drawGameState();
-    requestAnimationFrame(updateGameArea);
+    ); // brise sadrzaj canvasa jer canvas ne brise to automatski pa bi se objekti nagomilavali bez brisanja 
+    update(); // funkcija koja azurira pozicije objekata
+    drawGameState(); // obrisao se stari frame pa se opet crta novi ovisno o trenutnom stanju igre
+    requestAnimationFrame(updateGameArea); // ovime se osigurava game loop
 }
 
 // funkcija koja updatea polozaje palice i onda poziva funkciju za update loptice
@@ -117,10 +130,10 @@ function update() {
     if(myGameArea.gameState === "started") {
         // kad je arrowLeft pritisnuta pomice se za zadani speed u lijevo, obrnuto za arrowRight
         if(keys["ArrowLeft"]) {
-            paddle.x -= paddle.speed
+            paddle.x -= paddle.speed;
         }
         if(keys["ArrowRight"]) {
-            paddle.x += paddle.speed
+            paddle.x += paddle.speed;
         }
 
         // provjeriti rubove pa postaviti na min odnosno max moguci x
@@ -154,7 +167,7 @@ function updateBall() {
         ball.y = 0;
     }
 
-    // ako udari u paddle
+    // ako udari u paddle, mijenja se smjer prema gore i postavlja se ball.y na vrh palice jer inace moze zapeti i krene se cudno kretati
     if(ball.y +  ball.height >= paddle.y &&
      ball.x + ball.width >= paddle.x &&
      ball.x <= paddle.x + paddle.width &&
@@ -170,7 +183,8 @@ function updateBall() {
             if(ball.x < b.x + BRICK_W &&
                 ball.x + ball.width > b.x &&
                 ball.y < b.y + BRICK_H &&
-                ball.y + ball.height > b.y) {
+                ball.y + ball.height > b.y) 
+            {
 
                 // gleda je li preklapanje vece po x osi ili y osi da se zna treba li promijeniti smjer gore dolje ili lijevo desno
                 const collisionX = Math.min(ball.x + ball.width - b.x, b.x + BRICK_W - ball.x);
@@ -179,14 +193,20 @@ function updateBall() {
                 if(collisionX < collisionY) ball.side = -1 * ball.side;
                 else ball.direction = -1 * ball.direction;
 
+                // provjerava udarac u rub cigle pa ubrzava ako je udarilo u rub
+                if(Math.abs(collisionX - collisionY) <= BRICK_CORNER_OFFSET) {
+                    ball.speed = Math.min(ball.speed * SPEED_FACTOR, BALL_SPEED_MAX); // tu se ta granica postavlja da ne postaje prebrza loptica
+                    ball.dx = ball.speed * Math.cos(angleRad);
+                    ball.dy = ball.speed * Math.sin(angleRad);
+                }
+                
                 b.broken = true; // postavlja se broken na true pa se time brise cigla
                 score += 1; // povecavaju se bodovi i ak je vece od trenutni highscore postavlja se kao highscore
                 if(score > highScore) {
                     highScore = score;
-                    localStorage.setItem('high score', highScore);
+                    localStorage.setItem('high score', highScore); // mora spremiti novo postavljeni high score
                 }
                 break; // izlazak iz petlje 
-
             }
         }
     }    
@@ -207,33 +227,41 @@ function updateBall() {
 
 }
 
-// ova funkcija prikazuje trenutnu igru, poziva se u drawGameState kad igra zapocne ali i kad zavrsi (gameState je started ili over)
+// ova funkcija prikazuje trenutnu igru, poziva se u drawGameState kad igra zapocne ali i kad zavrsi (gameState je started ili over ili won)
 function drawGame() {
     // tu se ispisuju broj bodova i high score
     const ctx = myGameArea.context;
+    ctx.textBaseline = 'top';
     var txt = "Current Score: " + score;
     ctx.font = "13px Helvetica";
     ctx.textAlign = "left";
     ctx.fillStyle = "white";
     ctx.shadowBlur = 0;
-    ctx.fillText(txt, 20, 20);
+    ctx.fillText(txt, 20, 20); // mora biti 20px od lijevog ruba i 20 od gornjeg ruba
 
     txt = "High Score: " + highScore;
     ctx.font = "13px Helvetica";
     ctx.textAlign = "right";
     ctx.fillStyle = "white";
-    ctx.fillText(txt, myGameArea.canvas.width - 100, 20);        
+    ctx.fillText(txt, myGameArea.canvas.width - 100, 20); // mora biti 100 od desnog ruba i 20 od gornjeg
 
     // sada se tu crta svaka cigla koja jos nije pogodena, na pocetku su to svih 50 
     for (const b of bricks) {
         if (!b.broken) {
+            // dodaje se gradient za 3d efekt, kao i obrub i sijena
             const grd = ctx.createLinearGradient(b.x, b.y, b.x, b.y + BRICK_H);
             grd.addColorStop(0, "white");
-            grd.addColorStop(1, b.color);
+            grd.addColorStop(0.25, b.color);
+            grd.addColorStop(0.75, b.color);
+            grd.addColorStop(1, "rgb(60, 60, 60)")
             ctx.fillStyle = grd;
             ctx.shadowBlur = 10;
             ctx.shadowColor = "rgb(94, 91, 91)";
             ctx.fillRect(b.x, b.y, BRICK_W, BRICK_H);
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "darkgray";
+            ctx.strokeRect(b.x, b.y, BRICK_W, BRICK_H);
         }
     }
 
@@ -241,12 +269,13 @@ function drawGame() {
     ball.draw();
 }
 
-function drawGameEnd(txt, color) {
+// kad je game state over ili won, ispisuje se prikladni tekst
+function drawGameEnd(txt) {
     const ctx = myGameArea.context;
     ctx.font = "bold 40px Helvetica";
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = color;
+    ctx.fillStyle = "yellow";
     ctx.shadowBlur = 0;
     ctx.fillText(txt, myGameArea.canvas.width/2, myGameArea.canvas.height/2);
 }
@@ -256,37 +285,40 @@ function drawGameState() {
 
     // ovo je neki homepage igre tj prije nego sto bas zapocne igra 
     if(myGameArea.gameState === "start") {
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = "white";
+
         // dodavanje teksta breakout + stil + centriranje
         ctx.font = "bold 36px Helvetica";
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillStyle = "white";
         ctx.fillText("BREAKOUT", myGameArea.canvas.width/2, myGameArea.canvas.height/2);
+        const breakout = ctx.measureText("BREAKOUT");
 
         // dodavanje press space to begin
         ctx.font = "bold italic 18px Helvetica";
-        ctx.textBaseline = 'top'
-
+        ctx.textBaseline = 'alphabetic'
+        const subt = ctx.measureText("Press SPACE to begin");
         // ovdje se racuna na kojoj se poziciji nalazi donji dio teksta breakout kako bi se izračunala vertikalna udaljenost od 10 pixela 
-        const breakoutDim = ctx.measureText("BREAKOUT");
-        const breakoutBottom = myGameArea.canvas.height / 2 + breakoutDim.actualBoundingBoxDescent;
+        
+        const breakoutBottom = myGameArea.canvas.height / 2 + breakout.actualBoundingBoxDescent;
 
         ctx.fillStyle = "white";
-        ctx.fillText("Press SPACE to begin", myGameArea.canvas.width/2, 10 + breakoutBottom); 
+        ctx.fillText("Press SPACE to begin", myGameArea.canvas.width/2, 10 + breakoutBottom + subt.actualBoundingBoxAscent); 
     }
 
     else if (myGameArea.gameState === "started") {
-        drawGame();
+        drawGame(); // poziv funkcije koja prikazuje igru kad se stanje promijeni u started
     }
 
     else if(myGameArea.gameState === "over") {
         drawGame();
-        drawGameEnd("GAME OVER", "yellow");
+        drawGameEnd("GAME OVER"); // pozivaju se funkcije za prikaz igre i text game over, slicno vrijedi za game state won
     }
 
     else if(myGameArea.gameState === "won") {
         drawGame();
-        drawGameEnd("YOU WON", "green");   
+        drawGameEnd("GAME WON");   
     }
 
 }
@@ -298,7 +330,7 @@ document.addEventListener("keydown", function(event) {
         createBricks();
     }
     
-    // kad se pritisne tipka za lijevo postavlja se u objektu keys na true
+    // kad se pritisne tipka za lijevo postavlja se u objektu keys na true, bitno u funkciji update()
     if (event.code === "ArrowLeft") {
         keys[event.code] = true;
     }
